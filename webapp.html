@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101827">
+    <title>Find the Prime</title>
+    <style>
+        :root {
+            color-scheme: dark;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background: #101827;
+            color: #eef3ff;
+        }
+        * { box-sizing: border-box; }
+        body {
+            min-height: 100vh;
+            margin: 0;
+            display: grid;
+            place-items: center;
+            padding: 1.5rem;
+            background: radial-gradient(ellipse at top, #243b61 0%, #101827 65%);
+        }
+        main {
+            width: min(100%, 31rem);
+            padding: clamp(1.5rem, 6vw, 2.75rem);
+            border: 1px solid #405477;
+            border-radius: 1.25rem;
+            background: #182438;
+            box-shadow: 0 1.5rem 4rem #080e19a8;
+        }
+        .eyebrow { margin: 0 0 .5rem; color: #a8c6ff; font-size: .8rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+        h1 { margin: 0; font-size: clamp(2rem, 8vw, 3rem); line-height: 1.1; }
+        .intro { margin: 1rem 0 1.5rem; color: #c3cee0; line-height: 1.6; }
+        .tries { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; color: #d8e2f4; font-size: .95rem; }
+        .dots { display: flex; gap: .45rem; }
+        .dot { width: .75rem; height: .75rem; border-radius: 50%; background: #83a9ef; }
+        .dot.used { background: #53647e; }
+        label { display: block; margin-bottom: .5rem; font-weight: 650; }
+        .input-row { display: flex; gap: .65rem; }
+        input { min-width: 0; flex: 1; padding: .85rem 1rem; border: 1px solid #64799b; border-radius: .65rem; background: #101827; color: #fff; font: inherit; }
+        input:focus-visible, button:focus-visible { outline: 3px solid #a8c6ff; outline-offset: 3px; }
+        button { padding: .85rem 1.1rem; border: 0; border-radius: .65rem; background: #a8c6ff; color: #101827; font: inherit; font-weight: 750; cursor: pointer; }
+        button:hover { background: #c1d6ff; }
+        button:disabled, input:disabled { opacity: .65; cursor: not-allowed; }
+        #message { min-height: 3.25rem; margin: 1rem 0 0; color: #d8e2f4; line-height: 1.5; }
+        #message.success { color: #9ce6bd; }
+        #message.error { color: #ffaaa8; }
+        #restart { display: none; width: 100%; margin-top: .75rem; }
+        @media (max-width: 380px) { .input-row { flex-direction: column; } }
+    </style>
+</head>
+<body>
+    <main>
+        <p class="eyebrow">A number game</p>
+        <h1>Find the Prime</h1>
+        <p class="intro">Enter a whole number greater than 1. Find a prime number in three tries to win!</p>
+
+        <div class="tries" aria-live="polite">
+            <span id="tries-label">3 tries remaining</span>
+            <span class="dots" aria-hidden="true">
+                <span class="dot" id="dot-1"></span>
+                <span class="dot" id="dot-2"></span>
+                <span class="dot" id="dot-3"></span>
+            </span>
+        </div>
+
+        <form id="guess-form" novalidate>
+            <label for="guess">Your number</label>
+            <div class="input-row">
+                <input id="guess" name="guess" type="number" min="2" step="1" inputmode="numeric" placeholder="For example, 17" required>
+                <button id="submit" type="submit">Check number</button>
+            </div>
+        </form>
+        <p id="message" role="status" aria-live="polite">You have three chances. Good luck!</p>
+        <button id="restart" type="button">Play again</button>
+    </main>
+
+    <script>
+        (() => {
+            const form = document.querySelector('#guess-form');
+            const input = document.querySelector('#guess');
+            const submit = document.querySelector('#submit');
+            const message = document.querySelector('#message');
+            const triesLabel = document.querySelector('#tries-label');
+            const restart = document.querySelector('#restart');
+            let triesUsed = 0;
+            let gameOver = false;
+
+            function isPrime(number) {
+                if (number < 2 || !Number.isSafeInteger(number)) return false;
+                if (number === 2) return true;
+                if (number % 2 === 0) return false;
+                for (let divisor = 3; divisor <= number / divisor; divisor += 2) {
+                    if (number % divisor === 0) return false;
+                }
+                return true;
+            }
+
+            function finishGame(text, outcome) {
+                gameOver = true;
+                input.disabled = true;
+                submit.disabled = true;
+                message.textContent = text;
+                message.className = outcome;
+                restart.style.display = 'block';
+                restart.focus();
+            }
+
+            form.addEventListener('submit', (event) => {
+                event.preventDefault();
+                if (gameOver) return;
+
+                const raw = input.value.trim();
+                const number = Number(raw);
+                if (raw === '' || !Number.isSafeInteger(number) || number <= 1) {
+                    message.textContent = 'Enter a whole number greater than 1. This does not use a try.';
+                    message.className = 'error';
+                    input.focus();
+                    return;
+                }
+
+                triesUsed += 1;
+                document.querySelector(`#dot-${triesUsed}`).classList.add('used');
+                const triesLeft = 3 - triesUsed;
+                triesLabel.textContent = `${triesLeft} ${triesLeft === 1 ? 'try' : 'tries'} remaining`;
+
+                if (isPrime(number)) {
+                    finishGame(`${number} is prime. You found one and won!`, 'success');
+                } else if (triesLeft === 0) {
+                    finishGame(`${number} is not prime. You used all three tries. Start a new game to try again.`, 'error');
+                } else {
+                    message.textContent = `${number} is not prime. Try another number!`;
+                    message.className = 'error';
+                    input.value = '';
+                    input.focus();
+                }
+            });
+
+            restart.addEventListener('click', () => {
+                triesUsed = 0;
+                gameOver = false;
+                document.querySelectorAll('.dot').forEach((dot) => dot.classList.remove('used'));
+                triesLabel.textContent = '3 tries remaining';
+                message.textContent = 'You have three chances. Good luck!';
+                message.className = '';
+                input.value = '';
+                input.disabled = false;
+                submit.disabled = false;
+                restart.style.display = 'none';
+                input.focus();
+            });
+        })();
+    </script>
+</body>
+</html>
